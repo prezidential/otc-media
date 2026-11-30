@@ -458,3 +458,7 @@ Successful response includes `beehiiv.id`, `beehiiv.title`, `beehiiv.status`, an
 ## License
 
 Private — OnTheCorner Media.
+
+## Active workspace cookie
+
+`POST /api/workspaces/active` sets `cs_active_workspace` to a workspace the caller belongs to. The Studio sidebar does not call it. It only reads `GET /api/me` and shows the workspace name and role. Status codes, the onboarding-allowlist exception, and the fact that `getWorkspaceContext()` does not write this cookie: [`docs/active-workspace-runbook.md`](docs/active-workspace-runbook.md).
