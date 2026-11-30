@@ -948,6 +948,12 @@ const hasWorkspace = !error && (data?.length ?? 0) > 0;
 
 This restriction applies anywhere middleware-equivalent code runs (Edge functions, `runtime = "edge"` route handlers). Node runtime API routes are unaffected.
 
+### Active workspace cookie (`POST /api/workspaces/active`)
+
+`app/api/workspaces/active/route.ts` writes `cs_active_workspace` for a workspace the caller belongs to. The Studio shell does not call it. `app/components/studio-app-shell.tsx` only reads `GET /api/me` and renders `name` and `role`. `getWorkspaceContext()` reads the cookie and, when it is missing or not in the membership list, uses the earliest membership for that request. It does not write the cookie. `lib/auth/session.ts` does not export `getActiveWorkspaceId` or `setActiveWorkspaceId`. The recipe bullet above that says selection persists via this route describes a write the helper does not perform.
+
+The path is not public. No session means middleware **307** (`NextResponse.redirect` with no status override) to `/sign-in?next=/api/workspaces/active`, with the original query string appended to `next`. The handler's **401** `{ error: "Not authenticated" }` does not run. `/api/workspaces` is onboarding-allowed, so a signed-in user with zero memberships reaches the handler and receives **403** `{ error: "Not a member of that workspace" }` when no row matches. Invalid JSON is **400** `Invalid JSON`. A blank `workspaceId` after trim is **400** `workspaceId required`. A membership query error is **500** `{ error }` with the Postgrest message. Success sets the cookie (`httpOnly`, `sameSite: "lax"`, `path: "/"`, `maxAge` 365 days) and returns **200** `{ ok: true, workspaceId }`. Any membership role passes. Operator steps: `docs/active-workspace-runbook.md`.
+
 ### RLS migration waves
 
 Migrating every domain table from "API-enforced workspace filter" to "RLS-enforced policy" is sequenced in two waves so each shipping batch is reviewable in isolation.
