@@ -1009,6 +1009,12 @@ Both are presented as "Continue with …" buttons on `/sign-in` and `/sign-up` a
 
 Provider credentials live in the **Supabase dashboard → Authentication → Providers**, not in `.env.local`. The provider-side redirect URI to register is `https://<project-ref>.supabase.co/auth/v1/callback`. Operator setup steps are in `docs/m2-oauth-runbook.md`.
 
+### Onboarding completion stamp (`PATCH /api/workspaces/:id/complete-onboarding`)
+
+`app/api/workspaces/[id]/complete-onboarding/route.ts` sets `workspaces.onboarding_completed_at` to `new Date().toISOString()` for the id in the path. It uses `supabaseUser()` and does not call `requireWorkspace()`, read `cs_active_workspace`, or read the body. Policy `workspaces_owner_write` is `FOR UPDATE TO authenticated USING (public.user_is_workspace_owner(id))`. A non-owner update returns no row, and the handler responds **403** `{ error: "Workspace not found or not permitted" }`. PostgREST `code === "42501"` is **403** with `error.message`. Any other update error is **500** `{ error: message }`. A falsy `id` is **400** `workspaceId required`. Success is **200** `{ ok: true, workspace }` (`id`, `slug`, `name`, `onboarding_completed_at`). Each success overwrites the timestamp.
+
+The path is not public. No session is middleware **307** (`NextResponse.redirect` with no status override; Next.js 16.2.1) to `/sign-in?next=...`, with the original query string appended to `next`. The handler **401** `{ error: "Not authenticated" }` does not run on that request. `/api/workspaces` is onboarding-allowed, so a signed-in user with zero memberships reaches the handler and receives the same **403** as a non-owner. The column is not a route lock. `GET /api/me` returns it; the Studio shell type does not include it. Operator steps: `docs/complete-onboarding-runbook.md`.
+
 ---
 
 ## 3.17 Subscriber Health Pipeline **[NEW in v2.12]**

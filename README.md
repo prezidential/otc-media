@@ -276,6 +276,10 @@ docs/                    # System specification (v2.3)
 
 See [`docs/cornerstone-system-spec.md`](docs/cornerstone-system-spec.md) for the current system specification including design principles, architecture details, guardrails, and roadmap.
 
+## Onboarding completion stamp
+
+`PATCH /api/workspaces/[id]/complete-onboarding` writes `workspaces.onboarding_completed_at`. Middleware does not read that column. Status codes, the session **307**, and the wizard step-4 caller are in [`docs/complete-onboarding-runbook.md`](docs/complete-onboarding-runbook.md).
+
 ## Content Outlines Runbook
 
 `content_outlines` controls structure and prompt templates for issue generation.
