@@ -998,6 +998,14 @@ Existing pre-M2 deploys with plaintext rows auto-migrate when `schema-linkedin.s
 
 Threat model: protects against `pg_dump` / backups / direct `SELECT` on the base table. Does **not** defend against a `postgres`-role attacker (pgsodium keys are reachable by the DB owner by design). Key rotation is out of scope for M2.
 
+### Auth code callback (`GET /api/auth/callback`)
+
+`app/api/auth/callback/route.ts` exchanges a Supabase Auth `code` for a session. The in-repo callers are **Continue with Google** and **Continue with LinkedIn** via `signInWithProvider()` (`lib/auth/oauth.ts`): providers `google` and `linkedin_oidc`, scopes `openid email profile`, `redirectTo` set to this path on `window.location.origin`. `/sign-in` passes `next` from the page or `/`. `/sign-up` passes `next` from the page or `/onboarding`. Email + password uses `signInWithPassword` / `signUp` and `router.replace(next)` in the browser. No caller uses `signInWithOtp`. The route comment mentions magic-link; that flow is not wired.
+
+`/api/auth` is a public middleware prefix, so this path is not redirected to `/sign-in`. Middleware still calls `getUser()` before that return. Only `GET` is exported. A missing or empty `code` redirects to `/sign-in?error=missing_code`. An `exchangeCodeForSession` error redirects to `/sign-in?error=` plus `encodeURIComponent(error.message)`. The handler does not read an `error` query parameter. Both use `NextResponse.redirect` with one argument (**307** on Next.js 16.2.1). Success redirects to `new URL(next || "/", request origin)`, also **307**. There is no same-origin check: a `next` value the WHATWG URL parser treats as absolute leaves this origin. A `next` the constructor rejects throws before a redirect.
+
+The handler uses `supabaseUser()` and does not call `requireWorkspace()`, create a workspace, or set `cs_active_workspace`. `/sign-in` and `/sign-up` do not render the `error` query. Operator provider setup stays in `docs/m2-oauth-runbook.md`. Handler steps: `docs/auth-callback-runbook.md`.
+
 ### OAuth sign-in providers (M2)
 
 Email + password remains the default. Two OAuth providers are wired in via Supabase Auth:
