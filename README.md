@@ -143,6 +143,8 @@ Service-role client (`supabaseAdmin()`) is reserved for cron, webhook, and
 orchestrator contexts that have no user JWT. Service-role callers bypass RLS and
 must filter by `workspace_id` explicitly.
 
+OAuth sign-in (Google and LinkedIn-as-auth) returns to `GET /api/auth/callback`. Email + password does not. Redirect status, the `next` query, and the unread `error` query are in [`docs/auth-callback-runbook.md`](docs/auth-callback-runbook.md).
+
 ### One-time SQL setup (in this order)
 
 In the Supabase SQL editor, run:
