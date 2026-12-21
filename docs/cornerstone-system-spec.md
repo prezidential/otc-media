@@ -854,6 +854,12 @@ Authorization is composed of three independent layers. Each layer fails closed; 
 
 Service-role contexts (cron jobs, webhooks, the workspace-creation bootstrap) bypass RLS and **must** filter by `workspace_id` explicitly. The allowlist is enumerated below.
 
+### Sign-out (`POST /api/auth/sign-out`)
+
+`app/api/auth/sign-out/route.ts` awaits `supabaseUser().auth.signOut()` and returns **200** `{ ok: true }`. It does not read the `signOut()` result, call `requireWorkspace()`, or clear `cs_active_workspace`. `/api/auth` is a public middleware prefix, so a cookieless `POST` reaches the handler. Only `POST` is exported; other methods are **405**.
+
+Default `signOut()` scope is `global`. A logout error other than 401, 403, or 404 leaves the local session in place; the route still returns `{ ok: true }`. The Studio sidebar caller posts, then `window.location.assign("/sign-in")`, without checking the response. `/onboarding` posts, then calls `supabaseBrowser.auth.signOut()`, then `router.replace("/sign-in")`. Operator steps: `docs/sign-out-runbook.md`.
+
 ### Helpers and policies
 
 Two SECURITY DEFINER helpers underpin every wave-1 policy. Both live in `lib/supabase/schema-tenancy.sql` (membership existence + ownership check, respectively):

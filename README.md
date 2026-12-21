@@ -179,6 +179,10 @@ In the Supabase SQL editor, run:
   `cs_active_workspace` cookie.
 - The studio sidebar shows the active workspace, role, and a sign-out button.
 
+### Sign-out
+
+`POST /api/auth/sign-out` ends the Supabase session. The path is public, so a cookieless `POST` reaches the handler and returns `{ "ok": true }`. The handler ignores the `signOut()` result and leaves `cs_active_workspace` in place. Studio and onboarding callers, the global logout scope, and the leftover cookie: [`docs/sign-out-runbook.md`](docs/sign-out-runbook.md).
+
 ### Workspace + invite endpoints
 
 | Endpoint | Description |
