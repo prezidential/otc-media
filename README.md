@@ -125,6 +125,10 @@ Open [http://localhost:3000](http://localhost:3000).
 8. **Generate draft:** Go to Issues → configure steering, output mode, and outlines → click "Generate Issue Draft"
 9. **Publish (optional):** Use "Export HTML" or enable Beehiiv and use "Push to Beehiiv"
 
+## Email + password sign-in
+
+`/sign-in` and `/sign-up` create the Supabase session in the browser (`signInWithPassword` / `signUp`). Defaults, `next` handling, the confirm-inbox branch, and the missing password-reset UI are in [`docs/email-password-auth-runbook.md`](docs/email-password-auth-runbook.md). Google and LinkedIn-as-auth setup stays in [`docs/m2-oauth-runbook.md`](docs/m2-oauth-runbook.md).
+
 ## Auth + Multi-Tenancy (Phase 2A — M0 → M2)
 
 Cornerstone OS uses Supabase Auth + Postgres Row-Level Security for the

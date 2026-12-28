@@ -6,7 +6,7 @@ Module: Newsroom Engine + LinkedIn Module + ACE (Autonomous Content Engine)
 Status: Active Development  
 Last updated: 2026-06-08
 
-> **This is the single canonical Cornerstone system spec.** It consolidates and supersedes the prior `cornerstone-system-spec-v1.md` (now a deprecation stub) and the `v2.x` series (this file was promoted from `v2.13`). Companion execution docs remain separate and are referenced inline: `docs/agent-execution-plan-v1.md`, `docs/Cornerstone-OS-ACE.md`, `docs/p1-newsroom-cohesion-build.md` (P1 build checklist), `docs/m2-oauth-runbook.md`, and the design handoffs under `docs/design_handoff_*`.
+> **This is the single canonical Cornerstone system spec.** It consolidates and supersedes the prior `cornerstone-system-spec-v1.md` (now a deprecation stub) and the `v2.x` series (this file was promoted from `v2.13`). Companion execution docs remain separate and are referenced inline: `docs/agent-execution-plan-v1.md`, `docs/Cornerstone-OS-ACE.md`, `docs/p1-newsroom-cohesion-build.md` (P1 build checklist), `docs/m2-oauth-runbook.md`, `docs/email-password-auth-runbook.md`, and the design handoffs under `docs/design_handoff_*`.
 
 **Recently landed (2026-06):** Analytics LIVE via MCP — Beehiiv + Supergrow (§3.18); **Publisher Agent shipped** (§3.7 — completes Researcher→Writer→Editor→Publisher; logs `agent:publisher` runs to `/runs`); Subscriber Health weekly cron now uses **per-workspace Beehiiv OAuth** (§3.17). **Next: §3.19 Newsroom Home & Cohesion Loop (P1)** — make the four creator surfaces (brainstorm, draft, analytics, push) one cohesive newsroom.
 
@@ -848,9 +848,13 @@ The canonical reference for how a request becomes an authorized database query i
 
 Authorization is composed of three independent layers. Each layer fails closed; bypassing any one of them is a bug.
 
-1. **Authentication** — handled by **Supabase Auth**. Today this means email + password (sign-up confirmation email, password reset). OAuth providers (Google, LinkedIn-as-auth) are scheduled for Phase 2A M2. Sign-in / sign-up / sign-out routes live under `app/sign-in`, `app/sign-up`, and `app/api/auth`. Middleware (`middleware.ts`) refreshes the Supabase session cookie on every request and redirects unauthenticated callers on protected paths to `/sign-in`.
+1. **Authentication** — handled by **Supabase Auth**. Email + password sign-in and sign-up are the client pages `app/sign-in` and `app/sign-up` (see **Email + password pages** below). Sign-up confirmation depends on the Supabase project setting. The app has no password-reset page and no `resetPasswordForEmail` caller. Google and LinkedIn-as-auth shipped in M2 (**OAuth sign-in providers**). Sign-out is `POST /api/auth/sign-out`. Middleware (`middleware.ts`) refreshes the Supabase session cookie on every request and redirects unauthenticated callers on protected paths to `/sign-in`.
 2. **Workspace binding** — the **`workspaces`** and **`workspace_members`** tables (`lib/supabase/schema-tenancy.sql`) describe which users can act inside which tenants. One user may belong to many workspaces, each with role **`owner` \| `editor` \| `viewer`**. The active workspace for a given request is read from the **`cs_active_workspace`** cookie (`lib/auth/session.ts`); the workspace switcher in the Studio sidebar writes it via `PATCH /api/workspaces/active`. Users with zero memberships are forced through `/onboarding` (§3.9).
 3. **Per-query enforcement (RLS)** — every user-facing route uses **`supabaseUser()`** from `lib/supabase/server.ts`, which constructs a Supabase client bound to the user's JWT and running under the Postgres **`authenticated`** role. RLS policies on every domain table reference the **`public.user_in_workspace(uuid)`** helper, so isolation is enforced inside the database rather than at the API layer. Routes never need to manually filter by `workspace_id` for authorization; doing so is at best redundant and at worst masks a missing policy.
+
+### Email + password pages
+
+`/sign-in` and `/sign-up` are public client pages. Password submit calls `supabaseBrowser.auth.signInWithPassword` or `signUp` and does not use `GET /api/auth/callback`. Sign-in defaults `next` to `/`; sign-up defaults `next` to `/onboarding`. Neither page checks that `next` is same-origin. Sign-up with no session shows a confirm-inbox view whose **Back to sign in** link drops `next`. There is no forgot-password UI. Full page contract: `docs/email-password-auth-runbook.md`.
 
 Service-role contexts (cron jobs, webhooks, the workspace-creation bootstrap) bypass RLS and **must** filter by `workspace_id` explicitly. The allowlist is enumerated below.
 
@@ -1287,7 +1291,7 @@ Stretch:
 | **Agent run state** | **Implemented** | Persisted to **`runs`** (`run_type` like `agent:…`); dedicated **`agent_runs`** table not used (Phase 1 doc originally assumed otherwise) |
 | Brand profile — generic schema | Not started | Replaces hardcoded seed |
 | Creator onboarding flow | **Implemented (M1)** | 4-step wizard at **`app/onboarding/page.tsx`** (workspace → brand voice → editorial setup → done), optional 5th LinkedIn-connect step (§3.9) |
-| **Supabase Auth + sign-in/sign-up/sign-out** | **Implemented** | `app/sign-in`, `app/sign-up`, `app/api/auth` — email + password (M0); Google + LinkedIn-as-auth (M2 — §3.16) |
+| **Supabase Auth + sign-in/sign-up/sign-out** | **Implemented** | `app/sign-in`, `app/sign-up`, `app/api/auth` — email + password (M0); Google + LinkedIn-as-auth (M2 — §3.16). Page contract: `docs/email-password-auth-runbook.md` |
 | **OAuth sign-in providers (Google + LinkedIn-as-auth)** | **Implemented (M2)** | "Continue with …" buttons on `/sign-in` + `/sign-up`; `lib/auth/oauth.ts`; providers configured in Supabase dashboard; runbook at `docs/m2-oauth-runbook.md` (§3.16) |
 | **Workspace tenancy (workspaces, workspace_members, workspace_invites)** | **Implemented** | `lib/supabase/schema-tenancy.sql` — `(workspace_id, user_id, role)` join with `owner` / `editor` / `viewer` (§3.0) |
 | **RLS scaffolding + helper functions** | **Implemented (wave-1 + wave-2)** | `lib/supabase/schema-rls-wave1.sql` covers signals, editorial_leads, issue_drafts, content_outlines, brand_profiles, workspace_settings, runs; `schema-rls-wave2.sql` covers brainstorm_sessions, brainstorm_messages, content_lanes, notification_approvals, ace_runs, podcast_episodes (§3.16) |
